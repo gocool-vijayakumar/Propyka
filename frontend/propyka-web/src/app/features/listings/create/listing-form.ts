@@ -3,8 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { DecimalPipe, TitleCasePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { Auth } from '../../../core/services/auth';
 import { Topbar } from '../../../shared/topbar/topbar';
+import { LatLng, MapView } from '../../../shared/map-view/map-view';
+import { buildGeocodeQueries } from './geocode-queries';
 import {
   ListingsService,
   Amenity,
@@ -12,7 +15,8 @@ import {
   PropertyKind,
   RentPeriod,
   FurnishingLevel,
-  CreatePropertyRequest
+  CreatePropertyRequest,
+  GeocodeResult
 } from '../../../core/services/listings/listings.service';
 
 type FormStep = 'basics' | 'details' | 'location' | 'review';
@@ -20,7 +24,7 @@ type FormStep = 'basics' | 'details' | 'location' | 'review';
 @Component({
   selector: 'app-listing-form',
   standalone: true,
-  imports: [FormsModule, Topbar, DecimalPipe, TitleCasePipe],
+  imports: [FormsModule, Topbar, DecimalPipe, TitleCasePipe, MapView],
   templateUrl: './listing-form.html',
   styleUrl: './listing-form.css'
 })
@@ -70,6 +74,19 @@ export class ListingForm implements OnInit {
   addrCountry = signal('India');
   addrLat = signal<number | null>(null);
   addrLng = signal<number | null>(null);
+
+  // Map pin
+  pin = computed<LatLng | null>(() => {
+    const lat = this.addrLat();
+    const lng = this.addrLng();
+    return lat !== null && lng !== null ? { lat, lng } : null;
+  });
+  geoSearching = signal(false);
+  geoMatches = signal<GeocodeResult[]>([]);
+  geoMessage = signal('');
+  geoIsError = signal(false);
+  /** Off by default: buyers see an area and no street lines. */
+  showExactLocation = signal(false);
 
   // State
   isSubmitting = signal(false);
@@ -124,10 +141,80 @@ export class ListingForm implements OnInit {
         this.addrPostal.set(p.address.postalCode);
         this.addrCountry.set(p.address.country);
         this.addrLat.set(p.address.latitude);
+        this.showExactLocation.set(p.showExactLocation);
         this.addrLng.set(p.address.longitude);
       },
       error: () => this.errorMessage.set('Could not load this listing for editing.')
     });
+  }
+
+  // ── Map pin ───────────────────────────────────────────────────────────────
+  canSearchMap = computed(() => buildGeocodeQueries(this.addressParts()).length > 0);
+
+  private addressParts() {
+    return {
+      line1: this.addrLine1(), locality: this.addrLocality(), city: this.addrCity(),
+      state: this.addrState(), postalCode: this.addrPostal(), country: this.addrCountry()
+    };
+  }
+
+  /**
+   * Looks the address up, most precise search first, and drops the pin on the
+   * first match. Runs only on a button press: the map service does not allow
+   * search-as-you-type.
+   */
+  async findOnMap(): Promise<void> {
+    const queries = buildGeocodeQueries(this.addressParts());
+    if (queries.length === 0 || this.geoSearching()) return;
+
+    this.geoSearching.set(true);
+    this.geoMatches.set([]);
+    this.setGeoMessage('');
+
+    try {
+      for (const [level, query] of queries.entries()) {
+        const matches = await firstValueFrom(this.listings.geocode(query));
+        if (matches.length === 0) continue;
+
+        this.geoMatches.set(matches.length > 1 ? matches : []);
+        this.usePin({ lat: matches[0].latitude, lng: matches[0].longitude });
+        this.setGeoMessage(level === 0
+          ? 'Found it. Drag the pin if it is not exactly on the property.'
+          : 'We found the area, not the exact address. Drag the pin, or tap the map, to mark the property.');
+        return;
+      }
+
+      this.setGeoMessage('No match for this address. Tap the map to place the pin yourself.', true);
+    } catch (error) {
+      const http = error instanceof HttpErrorResponse ? error : null;
+      this.setGeoMessage(http?.status === 429
+        ? 'Too many map searches in a minute. Wait a moment, or tap the map to place the pin.'
+        : http?.error?.detail ?? 'The map search did not work. Tap the map to place the pin yourself.', true);
+    } finally {
+      this.geoSearching.set(false);
+    }
+  }
+
+  chooseMatch(match: GeocodeResult): void {
+    this.usePin({ lat: match.latitude, lng: match.longitude });
+  }
+
+  /** Called when the owner drags the pin or taps the map. */
+  usePin(point: LatLng): void {
+    this.addrLat.set(point.lat);
+    this.addrLng.set(point.lng);
+  }
+
+  clearPin(): void {
+    this.addrLat.set(null);
+    this.addrLng.set(null);
+    this.geoMatches.set([]);
+    this.setGeoMessage('');
+  }
+
+  private setGeoMessage(message: string, isError = false): void {
+    this.geoMessage.set(message);
+    this.geoIsError.set(isError);
   }
 
   // ── Navigation ────────────────────────────────────────────────────────────
@@ -214,7 +301,8 @@ export class ListingForm implements OnInit {
       },
       amenityIds: this.selectedAmenityIds().size > 0
         ? Array.from(this.selectedAmenityIds())
-        : undefined
+        : undefined,
+      showExactLocation: this.showExactLocation()
     };
 
     const id = this.editId();

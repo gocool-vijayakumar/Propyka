@@ -15,6 +15,13 @@ export type PropertySort = 'Newest' | 'PriceAsc' | 'PriceDesc';
 
 // ─── Shared ───────────────────────────────────────────────────────────────────
 
+/** One match from GET /api/geocode. */
+export interface GeocodeResult {
+  displayName: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface PagedResult<T> {
   page: number;
   pageSize: number;
@@ -42,6 +49,10 @@ export interface PropertySummary {
   locality: string | null;
   primaryImageUrl: string | null;
   publishedAt: string | null;
+  /** The public point: exact, or rounded to about 110 m when isExactLocation is false. Null without a pin. */
+  latitude: number | null;
+  longitude: number | null;
+  isExactLocation: boolean;
 }
 
 export interface PropertyDetail {
@@ -62,6 +73,11 @@ export interface PropertyDetail {
   yearBuilt: number | null;
   furnishing: FurnishingLevel | null;
   viewCount: number;
+  /**
+   * False by default. Then the public listing has coordinates rounded to about
+   * 110 m and empty street lines; the owner's own view always has both.
+   */
+  showExactLocation: boolean;
   address: PropertyAddress;
   images: PropertyImage[];
   amenities: Amenity[];
@@ -151,6 +167,7 @@ export interface CreatePropertyRequest {
   furnishing?: FurnishingLevel;
   address: AddressRequest;
   amenityIds?: number[];
+  showExactLocation?: boolean;
 }
 
 export interface CreateEnquiryRequest {
@@ -172,6 +189,11 @@ export interface PropertySearchQuery {
   sort?: PropertySort;
   page?: number;
   pageSize?: number;
+  /** Map area. Send all four or none. */
+  minLat?: number;
+  maxLat?: number;
+  minLng?: number;
+  maxLng?: number;
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -181,6 +203,12 @@ export class ListingsService {
 
   private http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+
+  // ── Map ──────────────────────────────────────────────────────────────────────
+  /** Address to coordinates through the API (cached, rate limited). Call on a button press only. */
+  geocode(query: string): Observable<GeocodeResult[]> {
+    return this.http.get<GeocodeResult[]>(`${this.base}/api/geocode`, { params: { q: query } });
+  }
 
   // ── Amenities ────────────────────────────────────────────────────────────────
   getAmenities(): Observable<Amenity[]> {
@@ -203,6 +231,10 @@ export class ListingsService {
     if (query.pageSize)     params = params.set('pageSize', query.pageSize);
     if (query.amenityIds?.length) {
       query.amenityIds.forEach(id => params = params.append('amenityIds', id));
+    }
+    if (query.minLat != null && query.maxLat != null && query.minLng != null && query.maxLng != null) {
+      params = params.set('minLat', query.minLat).set('maxLat', query.maxLat)
+        .set('minLng', query.minLng).set('maxLng', query.maxLng);
     }
 
     return this.http.get<PagedResult<PropertySummary>>(`${this.base}/api/properties`, { params });

@@ -59,3 +59,24 @@
   .field-row { grid-template-columns: 1fr; }
   .step-label { display: none; }
 }
+
+
+/* ── Map pin (Location step) ─────────────────────────────────────────────── */
+.map-pin { display: flex; flex-direction: column; gap: 10px; margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.map-pin__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.map-pin__title { font-size: var(--fs-md, 1rem); font-weight: 700; }
+.map-pin__optional { color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); }
+.map-pin__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.map-pin__message { font-size: var(--fs-sm); color: var(--text-2); }
+.map-pin__message--error { color: var(--danger); }
+.map-pin__matches { display: flex; flex-direction: column; gap: 6px; }
+.map-pin__match {
+  padding: 8px 10px; text-align: left; background: var(--surface-2); color: var(--text-2);
+  border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: var(--fs-sm); cursor: pointer;
+}
+.map-pin__match:hover { border-color: var(--border-strong); color: var(--text-1); }
+.map-pin__match--on { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-ink); }
+.map-pin__coords { font-family: var(--font-mono); }
+.map-pin__privacy { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); cursor: pointer; }
+.map-pin__privacy input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
+.map-pin__privacy > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); color: var(--text-1); }

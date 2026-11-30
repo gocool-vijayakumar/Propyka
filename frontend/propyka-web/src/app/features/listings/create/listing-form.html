@@ -192,6 +192,61 @@
               <label class="pk-label" for="country">Country *</label>
               <input id="country" type="text" class="pk-input" [value]="addrCountry()" (input)="addrCountry.set($any($event.target).value)" placeholder="India" maxlength="80" />
             </div>
+
+            <section class="map-pin" aria-labelledby="map-pin-title">
+              <div class="map-pin__head">
+                <div>
+                  <h3 id="map-pin-title" class="map-pin__title">Pin on map <span class="map-pin__optional">(optional)</span></h3>
+                  <p class="field-hint">Helps buyers see the neighbourhood.</p>
+                </div>
+                <div class="map-pin__actions">
+                  <button type="button" class="pk-btn pk-btn--ghost" (click)="findOnMap()"
+                          [disabled]="!canSearchMap() || geoSearching()">
+                    {{ geoSearching() ? 'Searching…' : 'Find on map' }}
+                  </button>
+                  @if (pin()) {
+                    <button type="button" class="pk-btn pk-btn--ghost" (click)="clearPin()">Remove pin</button>
+                  }
+                </div>
+              </div>
+
+              @if (geoMessage()) {
+                <p class="map-pin__message" [class.map-pin__message--error]="geoIsError()" role="status">{{ geoMessage() }}</p>
+              }
+
+              @if (geoMatches().length > 1) {
+                <div class="map-pin__matches">
+                  <span class="field-hint">Other matches:</span>
+                  @for (match of geoMatches(); track $index) {
+                    <button type="button" class="map-pin__match" (click)="chooseMatch(match)"
+                            [class.map-pin__match--on]="pin()?.lat === match.latitude && pin()?.lng === match.longitude">
+                      {{ match.displayName }}
+                    </button>
+                  }
+                </div>
+              }
+
+              <app-map-view [pin]="pin()" [editable]="true" (pinChange)="usePin($event)"
+                            height="300px" label="Map. Tap to place the property pin, or drag the pin to move it." />
+
+              <label class="map-pin__privacy">
+                <input type="checkbox" [checked]="showExactLocation()"
+                       (change)="showExactLocation.set($any($event.target).checked)" />
+                <span>
+                  <strong>Show the exact location to buyers</strong>
+                  <span class="field-hint">
+                    When this is off, buyers see an area of about 300 m and your locality, city and postcode.
+                    Address lines 1 and 2 stay hidden until you share them.
+                  </span>
+                </span>
+              </label>
+
+              @if (pin(); as p) {
+                <p class="field-hint map-pin__coords">Pinned at {{ p.lat }}, {{ p.lng }}</p>
+              } @else {
+                <p class="field-hint map-pin__coords">No pin yet. Use Find on map, or tap the map.</p>
+              }
+            </section>
           </div>
         }
 
@@ -224,6 +279,8 @@
                 <span class="pk-label">City</span><span>{{ addrLocality() ? addrLocality() + ', ' : '' }}{{ addrCity() }}</span>
                 <span class="pk-label">State</span><span>{{ addrState() }} {{ addrPostal() }}</span>
                 <span class="pk-label">Country</span><span>{{ addrCountry() }}</span>
+                <span class="pk-label">Map pin</span><span>{{ pin() ? 'Placed' : 'Not placed' }}</span>
+                <span class="pk-label">Buyers see</span><span>{{ showExactLocation() ? 'Exact location and full address' : 'Approximate area (about 300 m), no street lines' }}</span>
               </div>
             </div>
 
