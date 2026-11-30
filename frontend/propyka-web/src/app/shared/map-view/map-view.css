@@ -1,0 +1,102 @@
+/* Not scoped (see map-view.ts). Every rule starts with .pk-map. */
+
+app-map-view {
+  display: block;
+}
+
+.pk-map {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 12px);
+  overflow: hidden;
+  background: var(--surface-2);
+  /* Keep Leaflet's own stacking (panes go up to z-index 1000) under the sticky topbar. */
+  isolation: isolate;
+  z-index: 0;
+}
+
+.pk-map:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Brand-coloured pin drawn in CSS, so no marker image files are needed. */
+.pk-map .pk-map__pin span {
+  display: block;
+  width: 28px;
+  height: 28px;
+  background: var(--brand);
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transform: rotate(-45deg);
+}
+
+/* Approximate-location area: brand colour, soft fill. Leaflet draws it as SVG. */
+.pk-map .pk-map__area {
+  stroke: var(--brand);
+  stroke-width: 2;
+  fill: var(--brand);
+  fill-opacity: 0.18;
+}
+
+.pk-map .leaflet-control-attribution {
+  font-size: 11px;
+}
+
+/* Price labels on the search map. The anchor is zero-size; the label sits centred above the point. */
+.pk-map .pk-map__price-anchor {
+  background: none;
+  border: 0;
+}
+
+.pk-map .pk-map__price {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: translate(-50%, -4px);
+  padding: 3px 8px;
+  background: var(--surface);
+  color: var(--text-1);
+  border: 1.5px solid var(--brand);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  font: 600 12px/1.2 var(--font-ui, system-ui), sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pk-map .pk-map__price--approx {
+  border-style: dashed;
+}
+
+.pk-map .pk-map__price--on,
+.pk-map .leaflet-marker-icon:focus-visible .pk-map__price {
+  background: var(--brand);
+  color: #fff;
+}
+
+.pk-map .leaflet-marker-icon:focus-visible {
+  outline: none;
+}
+
+/* Dark theme: OSM tiles are light only, so dim and invert them. Pins and controls keep their colours. */
+[data-theme='dark'] .pk-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+
+[data-theme='dark'] .pk-map .leaflet-control-attribution,
+[data-theme='dark'] .pk-map .leaflet-bar a {
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+[data-theme='dark'] .pk-map .leaflet-control-attribution a {
+  color: var(--brand);
+}
+
+.pk-map__error {
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
