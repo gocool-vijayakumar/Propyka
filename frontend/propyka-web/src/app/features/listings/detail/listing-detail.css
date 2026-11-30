@@ -78,6 +78,11 @@
 
 /* ─── Address ─────────────────────────────────────────────────────────────── */
 .address { font-size: 15px; color: var(--text-secondary); line-height: 1.8; font-style: normal; margin: 0; }
+.location-note { margin: 0.75rem 0 0; font-size: 13px; color: var(--text-3); line-height: 1.5; }
+.location-note--owner { padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 8px; }
+.location-map { margin-top: 1rem; }
+.location-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 0.75rem; }
+.location-links__view { font-size: 13px; color: var(--brand-ink); }
 
 /* ─── Sidebar ─────────────────────────────────────────────────────────────── */
 .sidebar { position: sticky; top: 72px; }

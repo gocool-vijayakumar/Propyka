@@ -6,6 +6,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Auth } from '../../../core/services/auth';
 import { Topbar } from '../../../shared/topbar/topbar';
 import { AdSlot } from '../../../shared/ad-slot/ad-slot';
+import { LatLng, MapView } from '../../../shared/map-view/map-view';
+import { osmLinks } from '../../../shared/map-view/map-links';
 import {
   ListingsService,
   PropertyDetail,
@@ -15,7 +17,7 @@ import {
 @Component({
   selector: 'app-listing-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, DecimalPipe, DatePipe, Topbar, AdSlot],
+  imports: [FormsModule, RouterLink, DecimalPipe, DatePipe, Topbar, AdSlot, MapView],
   templateUrl: './listing-detail.html',
   styleUrl: './listing-detail.css'
 })
@@ -58,6 +60,24 @@ export class ListingDetail implements OnInit {
   images = computed(() => {
     const p = this.property();
     return p?.images ?? [];
+  });
+
+  /** Radius of the shaded area for listings that hide their exact location. */
+  readonly approximateRadiusMetres = 300;
+
+  /** The point to show, or null when the owner has not placed a pin. */
+  location = computed<LatLng | null>(() => {
+    const address = this.property()?.address;
+    return address?.latitude != null && address?.longitude != null
+      ? { lat: address.latitude, lng: address.longitude }
+      : null;
+  });
+
+  isExactLocation = computed(() => this.property()?.showExactLocation ?? false);
+
+  mapLinks = computed(() => {
+    const point = this.location();
+    return point ? osmLinks(point, this.isExactLocation()) : null;
   });
 
   activeImage = computed(() => {

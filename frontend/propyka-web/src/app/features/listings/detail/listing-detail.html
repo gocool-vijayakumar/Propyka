@@ -146,12 +146,44 @@
           <section class="section">
             <h2 class="section-title">Location</h2>
             <address class="address">
-              {{ property()!.address.line1 }}<br/>
+              @if (property()!.address.line1) { {{ property()!.address.line1 }}<br/> }
               @if (property()!.address.line2) { {{ property()!.address.line2 }}<br/> }
               @if (property()!.address.locality) { {{ property()!.address.locality }},  }
               {{ property()!.address.city }}, {{ property()!.address.state }}<br/>
               {{ property()!.address.postalCode }} · {{ property()!.address.country }}
             </address>
+
+            @if (!isExactLocation()) {
+              <p class="location-note">
+                The owner shares the street address when you get in touch.
+                @if (location()) { The map shows the area, within about {{ approximateRadiusMetres }} m. }
+              </p>
+            }
+
+            @if (location(); as point) {
+              <div class="location-map">
+                <app-map-view [pin]="point" [area]="isExactLocation() ? null : approximateRadiusMetres"
+                              height="280px"
+                              [label]="isExactLocation() ? 'Map showing the property location' : 'Map showing the area around the property'" />
+              </div>
+
+              @if (mapLinks(); as links) {
+                <div class="location-links">
+                  <a class="pk-btn pk-btn--ghost" [href]="links.directions" target="_blank" rel="noopener">
+                    {{ isExactLocation() ? 'Get directions' : 'Directions to the area' }}
+                  </a>
+                  <a class="location-links__view" [href]="links.view" target="_blank" rel="noopener">View larger map ↗</a>
+                </div>
+              }
+            }
+
+            @if (isOwner()) {
+              <p class="location-note location-note--owner">
+                You are seeing what buyers see.
+                @if (!location()) { Add a map pin in Edit listing to show the area. }
+                @else if (!isExactLocation()) { To show the exact spot and street address, turn it on in Edit listing. }
+              </p>
+            }
           </section>
 
         </div>
