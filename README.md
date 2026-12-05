@@ -10,8 +10,8 @@ The construction-materials marketplace and the contractor platform from the orig
 - **Listings:** create, edit, publish and archive. Upload up to 20 photos, choose the cover and reorder them.
 - **Browsing:** search, filter by city, sale or rent, type, price, bedrooms and amenities, sort, and view listing detail pages with view counts.
 - **Favourites** and **enquiries** from listing pages, with an inbox for listing owners.
-- **Plans:** Free and Pro. Browsing and listing pages are public, so guests can look around without an account. Free accounts see house ads and have limits (3 active listings, 6 photos per listing, 20 saved). Pro removes the ads and raises the limits (50, 20, 500). Re-publishing an archived listing counts against the listing limit too. `GET /api/plans` serves the catalogue and the pricing page reads it.
-- **Admin console:** search users, change roles, deactivate and restore accounts.
+- **Plans:** Free and Pro. Browsing and listing pages are public, so guests can look around without an account. Free accounts see house ads and have limits (3 active listings, 6 photos per listing, 20 saved). Pro removes the ads and raises the limits (50, 20, 500). Pro costs ₹49 a month or ₹499 a year (about 15% less), and admins can change those prices. Re-publishing an archived listing counts against the listing limit too. `GET /api/plans` serves the catalogue and the pricing page reads it.
+- **Admin console:** search users, change roles, deactivate and restore accounts. Change Pro's monthly and yearly price and add a seasonal offer label, such as "Diwali offer". The Free plan always stays free.
 - Light and dark themes, a shared header with an account menu, a bottom tab bar on phones, and toast messages for saves, updates and failures.
 
 ## Build
@@ -95,6 +95,7 @@ Configuration keys map to environment variables by replacing `:` with `__`.
 | `Propyka__AdminEmail` | Email of the first admin. Register that account before the first start. |
 | `Cors__AllowedOrigins__0` | Public origin of the web app, for example `https://app.example.com`. Replaces the localhost entry. Use `__1`, `__2` for more origins. |
 | `Proxy__TrustForwardedHeaders` | `true` when a hosting proxy sits in front of the API. This is the default in `appsettings.json`. Set `false` only if clients can reach the API directly. |
+| `Geocoding__UserAgent` | Names the app to OpenStreetMap's Nominatim service. Add a contact URL, for example `Propyka/1.0 (+https://your.site/contact)`. |
 | `Database__ApplyMigrationsOnStartup` | `true` for a single instance. Set `false` if you run migrations as a separate step. |
 
 The health check is at `/health`.
@@ -126,7 +127,8 @@ Accounts
   POST   /manage/info                   change password (MapIdentityApi)
 
 Listings
-  GET    /api/properties                search (public; published listings of active accounts)
+  GET    /api/properties                search (public; published listings of active accounts;
+                                         optional map area: minLat, maxLat, minLng, maxLng)
   GET    /api/properties/{slug}         detail (public, increments view count)
   GET    /api/properties/mine           your listings, drafts included
   GET    /api/properties/mine/{id}      one of your listings
@@ -139,6 +141,7 @@ Listings
   DELETE /api/properties/{id}/images/{imageId}
   POST   /api/properties/{id}/enquiries enquire (anonymous allowed, rate limited)
   GET    /api/amenities                 amenity list for forms and filters
+  GET    /api/geocode?q=                address to map coordinates (signed in, 10 a minute, cached)
   GET    /api/plans                     plan catalogue (public)
 
 Owner inbox, favourites
@@ -155,9 +158,21 @@ Admin (Admin and Moderator read; Admin writes)
   POST   /api/admin/users/{id}/trash
   POST   /api/admin/users/{id}/restore
   PUT    /api/admin/users/{id}/roles    set roles. Give a member the Pro role here to switch on Pro.
+  GET    /api/admin/plans               current plan prices, with who changed them last
+  PUT    /api/admin/plans/{name}/price  set monthly and yearly price and offer label (Admin; Free cannot be priced)
 ```
 
 **Granting Pro:** payments are not connected yet, so Pro is switched on by hand. Sign in as an admin, find the member, and add the `Pro` role. Admins also get Pro limits and no ads. The member must sign out and back in before the new role applies, because roles are read from the token.
+
+## Maps
+
+Owners can pin their property on an OpenStreetMap map in the listing form: "Find on map" looks up the address, then they drag the pin or tap the map. Listing pages show the location on a map with links to OpenStreetMap directions.
+
+**Privacy:** by default buyers see a shaded area of about 300 m, plus the locality, city and postcode. The API rounds the pin and leaves out address lines 1 and 2 before sending them, so the exact spot never reaches the browser. Owners can tick "Show the exact location to buyers" to show the pin and the full address.
+
+**Search on a map:** the search page has a List / Map switch. The map shows price markers (dashed when approximate) beside the result cards, and "Search this area" limits results to what is on screen. Search and the area filter only ever use the public point, so they cannot be used to find an approximate listing's exact spot. See `docs/MAPS-PLAN.md` for the phases and the OpenStreetMap usage rules.
+
+Address lookups go through `GET /api/geocode`, which caches results for 30 days and keeps the whole app to one Nominatim request a second. Before production, set `Geocoding__UserAgent` to include a contact URL, and consider a paid tile provider (see the plan).
 
 ## Continuous integration
 
