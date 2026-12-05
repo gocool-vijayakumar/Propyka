@@ -27,7 +27,27 @@
 .ml-auto { margin-left: auto; }
 
 /* ─── Results header ──────────────────────────────────────────────────────── */
-.results-header { padding: 1rem 0 0.5rem; min-height: 36px; }
+.results-header { padding: 1rem 0 0.5rem; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.results-header__left { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.area-chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.view-switch { display: inline-flex; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); }
+.view-switch__option { padding: 6px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.view-switch__option--on { background: var(--surface); color: var(--text-1); box-shadow: var(--shadow-sm); }
+
+/* ─── Map view: map beside the cards ─────────────────────────────────────── */
+.results-layout--map { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; align-items: start; }
+.map-panel { position: sticky; top: 80px; }
+.map-panel__map { position: relative; }
+.map-panel__search-area { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 500; box-shadow: var(--shadow-md); }
+.map-panel__loading { position: absolute; top: 12px; right: 12px; z-index: 500; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: var(--shadow-sm); }
+.map-panel__note { margin: 0.5rem 0 0; font-size: 12px; color: var(--text-3); line-height: 1.5; }
+.property-grid--beside-map { grid-template-columns: 1fr; padding-top: 0; }
+.property-card--selected { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .results-layout--map { grid-template-columns: 1fr; }
+  .map-panel { position: static; }
+}
 .results-count { font-size: 14px; color: var(--text-secondary); margin: 0; }
 .results-count strong { color: var(--text-primary); font-weight: 500; }
 

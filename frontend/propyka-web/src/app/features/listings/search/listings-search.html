@@ -102,19 +102,33 @@
 
     <!-- Results header -->
     <div class="results-header">
-      @if (!isLoading()) {
-        <p class="results-count">
-          @if (total() === 0) {
-            No listings found
-          } @else {
-            <strong>{{ total() }}</strong> listing{{ total() === 1 ? '' : 's' }} found
-          }
-        </p>
-      }
+      <div class="results-header__left">
+        @if (!isLoading()) {
+          <p class="results-count">
+            @if (total() === 0) {
+              No listings found
+            } @else {
+              <strong>{{ total() }}</strong> listing{{ total() === 1 ? '' : 's' }} found
+            }
+          </p>
+        }
+        @if (area()) {
+          <button type="button" class="area-chip" (click)="clearArea()" aria-label="Stop limiting results to the map area">
+            In the map area <span aria-hidden="true">✕</span>
+          </button>
+        }
+      </div>
+
+      <div class="view-switch" role="group" aria-label="Show results as">
+        <button type="button" class="view-switch__option" [class.view-switch__option--on]="view() === 'list'"
+                [attr.aria-pressed]="view() === 'list'" (click)="setView('list')">List</button>
+        <button type="button" class="view-switch__option" [class.view-switch__option--on]="view() === 'map'"
+                [attr.aria-pressed]="view() === 'map'" (click)="setView('map')">Map</button>
+      </div>
     </div>
 
-    <!-- Loading skeleton -->
-    @if (isLoading()) {
+    <!-- Loading skeleton (the map view keeps its map on screen instead) -->
+    @if (isLoading() && view() === 'list') {
       <div class="property-grid">
         @for (n of [1,2,3,4,5,6,7,8,9,10,11,12]; track n) {
           <div class="property-card property-card--skeleton">
@@ -139,7 +153,7 @@
     }
 
     <!-- Empty state -->
-    @if (!isLoading() && !errorMessage() && properties().length === 0) {
+    @if (!isLoading() && !errorMessage() && properties().length === 0 && view() === 'list') {
       <div class="state-empty">
         <span class="state-empty__icon" aria-hidden="true">🏠</span>
         <p class="state-empty__title">No listings match your search</p>
@@ -148,12 +162,56 @@
       </div>
     }
 
-    <!-- Property grid -->
-    @if (!isLoading() && properties().length > 0) {
-      <div class="property-grid">
+    <!-- Results: cards, with the map beside them in map view -->
+    @if (!errorMessage() && (view() === 'map' || (!isLoading() && properties().length > 0))) {
+      <div class="results-layout" [class.results-layout--map]="view() === 'map'">
+
+      @if (view() === 'map') {
+        <section class="map-panel" aria-label="Map of results">
+          <div class="map-panel__map">
+            <app-map-view
+              [markers]="markers()"
+              [selectedId]="selectedId()"
+              [fitMarkers]="!area()"
+              (markerSelect)="selectFromMap($event)"
+              (areaChange)="onAreaChange($event)"
+              height="min(70vh, 560px)"
+              label="Map of search results. Price markers open the matching listing card." />
+
+            @if (pendingArea()) {
+              <button type="button" class="pk-btn pk-btn--primary map-panel__search-area" (click)="searchThisArea()">
+                Search this area
+              </button>
+            }
+            @if (isLoading()) {
+              <span class="map-panel__loading" role="status">Loading…</span>
+            }
+          </div>
+
+          <p class="map-panel__note">
+            @if (!isLoading() && properties().length === 0) {
+              No listings here. Move the map and search this area, or clear the filters.
+            } @else {
+              @if (total() > properties().length) {
+                Showing {{ properties().length }} of {{ total() }}. Zoom in and search this area to narrow down.
+              }
+              @if (unmappedCount() > 0) {
+                {{ unmappedCount() }} on this page {{ unmappedCount() === 1 ? 'has' : 'have' }} no map location.
+              }
+              Dashed markers show an area, not the exact spot.
+            }
+          </p>
+        </section>
+      }
+
+      <div class="property-grid" [class.property-grid--beside-map]="view() === 'map'">
         @for (property of properties(); track property.id; let i = $index) {
           <a
             class="property-card"
+            [id]="'listing-' + property.id"
+            [class.property-card--selected]="view() === 'map' && property.id === selectedId()"
+            (mouseenter)="view() === 'map' && selectedId.set(property.id)"
+            (focus)="view() === 'map' && selectedId.set(property.id)"
             [routerLink]="['/listings', property.slug]"
           >
             <!-- Image -->
@@ -245,6 +303,8 @@
             <app-ad-slot variant="card" />
           }
         }
+      </div>
+
       </div>
 
       <!-- Pagination -->

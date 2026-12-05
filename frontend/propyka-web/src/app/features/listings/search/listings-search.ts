@@ -2,7 +2,7 @@ import {
   Component, OnInit, inject, signal, computed
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -10,6 +10,8 @@ import { Auth } from '../../../core/services/auth';
 import { Toasts } from '../../../core/services/toast';
 import { Topbar } from '../../../shared/topbar/topbar';
 import { AdSlot } from '../../../shared/ad-slot/ad-slot';
+import { MapArea, MapMarker, MapView } from '../../../shared/map-view/map-view';
+import { shortPrice } from './short-price';
 import {
   ListingsService,
   PropertySummary,
@@ -22,7 +24,7 @@ import {
 @Component({
   selector: 'app-listings-search',
   standalone: true,
-  imports: [FormsModule, RouterLink, DecimalPipe, Topbar, AdSlot],
+  imports: [FormsModule, RouterLink, DecimalPipe, Topbar, AdSlot, MapView],
   templateUrl: './listings-search.html',
   styleUrl: './listings-search.css'
 })
@@ -31,6 +33,7 @@ export class ListingsSearch implements OnInit {
   private listings = inject(ListingsService);
   readonly auth = inject(Auth);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private toasts = inject(Toasts);
 
   // ── Data ──────────────────────────────────────────────────────────────────
@@ -51,6 +54,30 @@ export class ListingsSearch implements OnInit {
   page = signal(1);
 
   readonly pageSize = 12;
+  /** More per page on the map, so a city shows more than a handful of markers. The API caps pages at 50. */
+  readonly mapPageSize = 50;
+
+  // ── Map view ──────────────────────────────────────────────────────────────
+  view = signal<'list' | 'map'>('list');
+  /** The map area the results are limited to, after the user pressed "Search this area". */
+  area = signal<MapArea | null>(null);
+  /** Where the user has moved the map to, waiting for "Search this area". */
+  pendingArea = signal<MapArea | null>(null);
+  selectedId = signal<string | null>(null);
+
+  markers = computed<MapMarker[]>(() =>
+    this.properties()
+      .filter(p => p.latitude != null && p.longitude != null)
+      .map(p => ({
+        id: p.id,
+        lat: p.latitude!,
+        lng: p.longitude!,
+        label: shortPrice(p.price, p.listingType, p.rentPeriod),
+        approximate: !p.isExactLocation
+      })));
+
+  /** Results on this page that have no pin, so cannot appear on the map. */
+  unmappedCount = computed(() => this.properties().length - this.markers().length);
 
   readonly listingTypes: ListingType[] = ['Sale', 'Rent'];
   readonly propertyKinds: PropertyKind[] = ['Apartment', 'House', 'Villa', 'Plot', 'Commercial', 'Warehouse'];
@@ -84,6 +111,10 @@ export class ListingsSearch implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('view') === 'map') {
+      this.view.set('map');
+    }
+
     this.load();
     if (this.auth.isAuthenticated()) {
       this.loadFavouriteIds();
@@ -102,12 +133,16 @@ export class ListingsSearch implements OnInit {
       minBedrooms: this.minBedrooms() ?? undefined,
       sort: this.sort(),
       page: this.page(),
-      pageSize: this.pageSize
+      pageSize: this.view() === 'map' ? this.mapPageSize : this.pageSize,
+      ...(this.area() ?? {})
     };
 
     this.listings.searchProperties(query).subscribe({
       next: (result) => {
         this.properties.set(result.items);
+        if (!result.items.some(p => p.id === this.selectedId())) {
+          this.selectedId.set(null);
+        }
         this.total.set(result.total);
         this.totalPages.set(result.totalPages || 1);
         this.isLoading.set(false);
@@ -153,15 +188,71 @@ export class ListingsSearch implements OnInit {
     this.kind.set('');
     this.minBedrooms.set(null);
     this.sort.set('Newest');
+    this.area.set(null);
+    this.pendingArea.set(null);
     this.page.set(1);
     this.load();
+  }
+
+  // ── Map view ──────────────────────────────────────────────────────────────
+  setView(view: 'list' | 'map'): void {
+    if (view === this.view()) return;
+
+    this.view.set(view);
+    this.selectedId.set(null);
+    this.pendingArea.set(null);
+
+    // An area only makes sense on the map.
+    if (view === 'list') {
+      this.area.set(null);
+    }
+
+    // Keep the choice in the address, so a shared or refreshed link opens the same view.
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: view === 'map' ? 'map' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+
+    this.page.set(1);
+    this.load();
+  }
+
+  onAreaChange(area: MapArea): void {
+    this.pendingArea.set(area);
+  }
+
+  searchThisArea(): void {
+    const area = this.pendingArea();
+    if (!area) return;
+
+    this.area.set(area);
+    this.pendingArea.set(null);
+    this.page.set(1);
+    this.load();
+  }
+
+  clearArea(): void {
+    this.area.set(null);
+    this.pendingArea.set(null);
+    this.page.set(1);
+    this.load();
+  }
+
+  /** A marker was clicked: highlight its card and bring it into view. */
+  selectFromMap(id: string): void {
+    this.selectedId.set(id);
+    document.getElementById(`listing-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   goToPage(p: number): void {
     if (p < 1 || p > this.totalPages()) return;
     this.page.set(p);
     this.load();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (this.view() === 'list') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   isFavourited(id: string): boolean {
